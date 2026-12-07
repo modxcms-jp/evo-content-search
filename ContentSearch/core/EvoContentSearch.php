@@ -116,7 +116,7 @@ class EvoContentSearch
         );
         $this->saveIndex->saveSystemSetting(
             'cs_recent_update',
-            serverv('request_time') + evo()->getConfig('server_offset_time', 0)
+            serverv('request_time')
         );
         evo()->clearCache('full');
     }
@@ -127,7 +127,7 @@ class EvoContentSearch
         $this->saveIndex->saveAll(null, ['basicAuth' => $this->config('basicAuth')]);
         $this->saveIndex->saveSystemSetting(
             'cs_recent_update',
-            serverv('request_time')  + evo()->getConfig('server_offset_time', 0)
+            serverv('request_time')
         );
         evo()->clearCache('full');
     }
