@@ -186,7 +186,13 @@ class EvoContentSearch
             return;
         }
 
-        $this->query = new csSearchQuery($this->orderby, $this->limit, $this->offset);
+        $this->query = new csSearchQuery(
+            $this->orderby,
+            $this->limit,
+            $this->offset,
+            $this->templateIds('templates'),
+            $this->templateIds('excludeTemplates')
+        );
         $mode = getv('mode') ?: $this->mode($this->keyword);
         $total = $this->query->total($this->keyword, $mode);
         if(!$total && $mode === 'fulltext') {
@@ -326,6 +332,41 @@ class EvoContentSearch
             }
         }
         return 'fulltext';
+    }
+
+    /**
+     * 設定 templates / excludeTemplates（カンマ区切り）をテンプレートの ID の配列にする
+     * 数字は ID、それ以外はテンプレート名として探す。見つからない名前は無視する
+     * @return int[]|null 未設定（空）なら null
+     */
+    private function templateIds($key) {
+        $items = array_filter(
+            array_map('trim', explode(',', (string) $this->config($key, ''))),
+            'strlen'
+        );
+        if (!$items) {
+            return null;
+        }
+        $ids = [];
+        $names = [];
+        foreach ($items as $item) {
+            if (preg_match('/^\d+$/', $item)) {
+                $ids[] = (int) $item;
+            } else {
+                $names[] = "'" . db()->escape($item) . "'";
+            }
+        }
+        if ($names) {
+            $rs = db()->select(
+                'id',
+                db()->getFullTableName('site_templates'),
+                'templatename IN (' . implode(',', $names) . ')'
+            );
+            while ($row = db()->getRow($rs)) {
+                $ids[] = (int) $row['id'];
+            }
+        }
+        return array_values(array_unique($ids));
     }
 
     /**

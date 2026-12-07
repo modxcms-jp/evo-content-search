@@ -10,6 +10,8 @@ return [
     // 'basicAuth' => 'username:password',
     'css'  => file_get_contents(__DIR__ . '/template/style.css'),
     'additionalKeywordField' => '',
+    'templates' => '', // 検索するテンプレート（ID か名前をカンマ区切り。空ならすべて）
+    'excludeTemplates' => '', // 検索しないテンプレート（ID か名前をカンマ区切り）
     'paginateAlwaysShow' => false,
     'tplForm' => [
         'wrap'    => file_get_contents(__DIR__ . '/template/form.html'),
