@@ -338,12 +338,28 @@ class csIndex {
             file_get_contents(__DIR__ . '/plugin-code.php')
         );
         // プラグインから索引作成のクラスを読み込めるよう、このディレクトリの場所を埋め込む
-        // （PHP の単一引用符の文字列に入るので \ と ' をエスケープする）
-        return str_replace(
-            '[+cs_core_path+]',
-            str_replace(['\\', "'"], ['\\\\', "\\'"], __DIR__),
-            $code
-        );
+        // （引用符ごと PHP の式に置き換える）
+        return str_replace("'[+cs_core_path+]'", $this->corePathExpression(), $code);
+    }
+
+    /**
+     * プラグインに埋め込む、このディレクトリの場所を表す PHP の式
+     * サイトの直下（MODX_BASE_PATH）の中にあれば直下からの相対にする。絶対パスにすると、
+     * ステージングと本番のように公開フォルダが違うサイトでプラグインのコードが変わり、
+     * DB を別の公開フォルダに写すと古いフォルダの core/ を読み続けてしまうため
+     */
+    private function corePathExpression() {
+        $dir = str_replace('\\', '/', __DIR__);
+        $base = defined('MODX_BASE_PATH') ? str_replace('\\', '/', MODX_BASE_PATH) : '';
+        if ($base !== '' && substr($base, -1) === '/' && strpos($dir, $base) === 0) {
+            return "MODX_BASE_PATH . " . $this->phpString(substr($dir, strlen($base)));
+        }
+        return $this->phpString(__DIR__);
+    }
+
+    // PHP の単一引用符の文字列リテラルにする（\ と ' をエスケープする）
+    private function phpString($value) {
+        return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
     }
 
     private function pluginDescription() {

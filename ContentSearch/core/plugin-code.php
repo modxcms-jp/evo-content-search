@@ -26,7 +26,8 @@ if ($csEvent === 'OnDocFormSave' || $csEvent === 'OnDocPublished') {
     } elseif (isset($csParams['docid']) && !is_array($csParams['docid'])) {
         $csId = (int) $csParams['docid'];
     }
-    // 下の行のパスは、プラグインを作成・更新するときに ContentSearch/core の場所に置き換わる
+    // 下の行の引用符で囲んだ置き換え用の文字列は、プラグインを作成・更新するときに ContentSearch/core の場所を表す式に置き換わる
+    // （サイトの直下にあれば MODX_BASE_PATH . 'assets/...'、外にあれば絶対パス）
     $csCore = '[+cs_core_path+]';
     if (!$csId || !is_file($csCore . '/save-index.class.php')) {
         return;
