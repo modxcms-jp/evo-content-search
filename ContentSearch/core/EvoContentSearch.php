@@ -191,7 +191,8 @@ class EvoContentSearch
             $this->limit,
             $this->offset,
             $this->templateIds('templates'),
-            $this->templateIds('excludeTemplates')
+            $this->templateIds('excludeTemplates'),
+            $this->parentIds()
         );
         $mode = getv('mode') ?: $this->mode($this->keyword);
         $total = $this->query->total($this->keyword, $mode);
@@ -364,6 +365,36 @@ class EvoContentSearch
             );
             while ($row = db()->getRow($rs)) {
                 $ids[] = (int) $row['id'];
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * 設定 parents（親の ID。カンマ区切り）を、その親と下の全部の記事の ID にする（AjaxSearch の &parents= と同じ）
+     * 0（サイトの最上位）を含むときはサイト全体なので絞り込まない
+     * @return int[]|null 未設定（空）なら null。数字が1つも無ければ空の配列（何も出さない）
+     */
+    private function parentIds() {
+        $items = array_filter(
+            array_map('trim', explode(',', (string) $this->config('parents', ''))),
+            'strlen'
+        );
+        if (!$items) {
+            return null;
+        }
+        $ids = [];
+        foreach ($items as $item) {
+            if (!preg_match('/^\d+$/', $item)) {
+                continue;
+            }
+            $parent = (int) $item;
+            if ($parent === 0) {
+                return null;
+            }
+            $ids[] = $parent;
+            foreach (evo()->getChildIds($parent, 99) as $id) {
+                $ids[] = (int) $id;
             }
         }
         return array_values(array_unique($ids));

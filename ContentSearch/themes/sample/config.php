@@ -12,6 +12,7 @@ return [
     'additionalKeywordField' => '',
     'templates' => '', // 検索するテンプレート（ID か名前をカンマ区切り。空ならすべて）
     'excludeTemplates' => '', // 検索しないテンプレート（ID か名前をカンマ区切り）
+    'parents' => '', // この親とその下の記事だけを検索する（親の ID をカンマ区切り。空ならすべて）
     'paginateAlwaysShow' => false,
     'tplForm' => [
         'wrap'    => file_get_contents(__DIR__ . '/template/form.html'),
