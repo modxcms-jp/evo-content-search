@@ -40,19 +40,24 @@ class csIndex {
             $where[] = 'AND id != ' . db()->escape(evo()->documentIdentifier);
         }
         $rs = db()->select(
-            'id,pagetitle,longtitle,description,content,publishedon,editedon,searchable,published',
+            'id,pagetitle,longtitle,description,content,template,publishedon,editedon,searchable,published',
             db()->getFullTableName('site_content'),
             implode(' ', $where)
         );
 
         $this->beginCrawl();
         while($row = db()->getRow($rs)) {
+            $tvText = $this->tvText($row);
             if(!$row['content']) {
+                // 本文が空のページは、設定 indexTvs の TV に中身があるときだけ入れる（ページは取りに行かない）
+                if ($tvText !== '') {
+                    $this->save($row, '', $tvText);
+                }
                 continue;
             }
             $text = $row['published'] ? $this->fetchDocument($row['id'], $options) : false;
             // 取得できない（公開前など）ときは本文をそのまま使う（スニペットの結果は入らない）
-            $this->save($row, $text === false || $text === null ? $row['content'] : $text);
+            $this->save($row, $text === false || $text === null ? $row['content'] : $text, $tvText);
         }
         $this->endCrawl();
 
@@ -71,7 +76,7 @@ class csIndex {
         $id = (int) $id;
         $row = db()->getRow(
             db()->select(
-                'id,pagetitle,longtitle,description,content,publishedon,editedon,published,deleted,searchable,privateweb',
+                'id,pagetitle,longtitle,description,content,template,publishedon,editedon,published,deleted,searchable,privateweb',
                 db()->getFullTableName('site_content'),
                 'id=' . $id
             )
@@ -79,8 +84,13 @@ class csIndex {
         if (!$row) {
             return;
         }
-        if ($row['deleted'] || !$row['searchable'] || $row['privateweb'] || !$row['content']) {
+        $tvText = $this->tvText($row);
+        if ($row['deleted'] || !$row['searchable'] || $row['privateweb'] || (!$row['content'] && $tvText === '')) {
             db()->delete(db()->getFullTableName('search_content'), 'doc_id=' . $id);
+            return;
+        }
+        if (!$row['content']) {
+            $this->save($row, '', $tvText);
             return;
         }
         $text = false;
@@ -90,7 +100,7 @@ class csIndex {
             $text = $this->fetchDocument($id, ['basicAuth' => (string) $this->config('basicAuth', '')]);
             $this->endCrawl();
         }
-        $this->save($row, $text === false || $text === null ? $row['content'] : $text);
+        $this->save($row, $text === false || $text === null ? $row['content'] : $text, $tvText);
     }
 
     // ページを取得する前の準備。プラグインを最新にし、取得用のトークンを発行する
@@ -434,7 +444,10 @@ class csIndex {
         return $result;
     }
 
-    private function save($doc, $text) {
+    /**
+     * @param string $tvText tvText() の結果。本文の後ろに置く（要約は前から作るので、本文のあるページの要約は変わらない）
+     */
+    private function save($doc, $text, $tvText = '') {
         $content = [];
         if ($this->config('additionalKeywordField')) {
             $content[] = $this->addKeywords($this->config('additionalKeywordField'), $doc['id']);
@@ -443,6 +456,7 @@ class csIndex {
         $content[] = array_get($doc, 'longtitle', '');
         $content[] = $doc['description'];
         $content[] = $this->trimText($text);
+        $content[] = $tvText;
         $plainText = $this->treatText(implode(' ', $content));
         db()->save(
             [
@@ -458,6 +472,53 @@ class csIndex {
             db()->getFullTableName('search_content'),
             'doc_id=' . $doc['id']
         );
+    }
+
+    /**
+     * 設定 indexTvs（TV の名前。カンマ区切り）の TV の値を、本文と同じように整えてつなげる
+     * - その記事のテンプレートに今も割り当てられている TV だけを使う（テンプレートを替える前の値を入れない）
+     * - 記事ごとに入れた値だけを使う（既定値はどの記事も同じなので入れない）
+     * - @EVAL・@SELECT などのバインディングは、コードや SQL が入るので入れない
+     * @return string 対象の TV が無い・中身が無いときは空文字
+     */
+    private function tvText($doc) {
+        $names = $this->indexTvNames();
+        if (!$names || empty($doc['template'])) {
+            return '';
+        }
+        $rs = db()->select(
+            'tvc.value',
+            [
+                db()->getFullTableName('site_tmplvar_contentvalues') . ' tvc',
+                'INNER JOIN ' . db()->getFullTableName('site_tmplvars') . ' tv ON tv.id=tvc.tmplvarid',
+                'INNER JOIN ' . db()->getFullTableName('site_tmplvar_templates') . ' tvt'
+                    . ' ON tvt.tmplvarid=tvc.tmplvarid AND tvt.templateid=' . (int) $doc['template'],
+            ],
+            'tvc.contentid=' . (int) $doc['id'] . " AND tv.name IN ('" . implode("','", $names) . "')",
+            'tvt.`rank`, tv.id'
+        );
+        $values = [];
+        while ($row = db()->getRow($rs)) {
+            $value = (string) $row['value'];
+            if (preg_match('/^\s*@[A-Z]+\b/', $value)) {
+                continue;
+            }
+            // チェックボックスなど、複数の値は || でつながっている
+            $values[] = str_replace('||', ' ', $value);
+        }
+        return $values ? $this->trimText(implode(' ', $values)) : '';
+    }
+
+    // 設定 indexTvs を、SQL に入れられる（エスケープ済みの）TV の名前の配列にする
+    private function indexTvNames() {
+        $names = [];
+        foreach (explode(',', (string) $this->config('indexTvs', '')) as $name) {
+            $name = trim($name);
+            if ($name !== '') {
+                $names[] = db()->escape($name);
+            }
+        }
+        return array_values(array_unique($names));
     }
 
     private function addKeywords($fieldName, $docid) {

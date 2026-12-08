@@ -86,7 +86,8 @@ class EvoContentSearch
         // basicAuth はスニペットのパラメータやテーマの設定ファイルと同じ平文で、システム設定 cs_index_options に入る
         $this->saveIndex->saveOptions([
             'additionalKeywordField' => (string) $this->config('additionalKeywordField', ''),
-            'basicAuth' => (string) $this->config('basicAuth', '')
+            'basicAuth' => (string) $this->config('basicAuth', ''),
+            'indexTvs' => (string) $this->config('indexTvs', ''),
         ]);
 
         $tableExists = db()->tableExists(db()->config['table_prefix'] . 'search_content');

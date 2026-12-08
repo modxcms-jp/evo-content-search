@@ -10,6 +10,7 @@ return [
     // 'basicAuth' => 'username:password',
     'css'  => file_get_contents(__DIR__ . '/template/style.css'),
     'additionalKeywordField' => '',
+    'indexTvs' => '', // この TV の値もインデックスに入れる（TV の名前をカンマ区切り。本文が空の記事も、TV に中身があれば入る）
     'templates' => '', // 検索するテンプレート（ID か名前をカンマ区切り。空ならすべて）
     'excludeTemplates' => '', // 検索しないテンプレート（ID か名前をカンマ区切り）
     'parents' => '', // この親とその下の記事だけを検索する（親の ID をカンマ区切り。空ならすべて）
