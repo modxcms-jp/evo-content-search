@@ -40,7 +40,7 @@ class csIndex {
             $where[] = 'AND id != ' . db()->escape(evo()->documentIdentifier);
         }
         $rs = db()->select(
-            'id,pagetitle,description,content,publishedon,editedon,searchable,published',
+            'id,pagetitle,longtitle,description,content,publishedon,editedon,searchable,published',
             db()->getFullTableName('site_content'),
             implode(' ', $where)
         );
@@ -71,7 +71,7 @@ class csIndex {
         $id = (int) $id;
         $row = db()->getRow(
             db()->select(
-                'id,pagetitle,description,content,publishedon,editedon,published,deleted,searchable,privateweb',
+                'id,pagetitle,longtitle,description,content,publishedon,editedon,published,deleted,searchable,privateweb',
                 db()->getFullTableName('site_content'),
                 'id=' . $id
             )
@@ -440,6 +440,7 @@ class csIndex {
             $content[] = $this->addKeywords($this->config('additionalKeywordField'), $doc['id']);
         }
         $content[] = $doc['pagetitle'];
+        $content[] = array_get($doc, 'longtitle', '');
         $content[] = $doc['description'];
         $content[] = $this->trimText($text);
         $plainText = $this->treatText(implode(' ', $content));

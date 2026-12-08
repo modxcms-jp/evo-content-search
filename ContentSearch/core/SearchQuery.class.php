@@ -13,6 +13,7 @@ class csSearchQuery
     private $likeEscapeChar = '!';
     private $templates;
     private $excludeTemplates;
+    private $docIds;
 
     /**
      * @param string $orderby 'rel'（関連度順）か、それ以外（日付順）
@@ -20,13 +21,15 @@ class csSearchQuery
      * @param int $offset 0 以上の整数
      * @param int[]|null $templates このテンプレートの記事だけを検索する（null なら絞り込まない。空の配列なら何も出ない）
      * @param int[]|null $excludeTemplates このテンプレートの記事を検索しない
+     * @param int[]|null $docIds この ID の記事だけを検索する（設定 parents。null なら絞り込まない。空の配列なら何も出ない）
      */
-    public function __construct($orderby, $limit, $offset, $templates = null, $excludeTemplates = null) {
+    public function __construct($orderby, $limit, $offset, $templates = null, $excludeTemplates = null, $docIds = null) {
         $this->orderby = $orderby;
         $this->limit = (int) $limit;
         $this->offset = (int) $offset;
         $this->templates = $templates === null ? null : array_map('intval', $templates);
         $this->excludeTemplates = $excludeTemplates ? array_map('intval', $excludeTemplates) : [];
+        $this->docIds = $docIds === null ? null : array_map('intval', $docIds);
     }
 
     /**
@@ -213,7 +216,7 @@ class csSearchQuery
     /**
      * 検索対象のテーブル。インデックスには、作成後に非公開・削除・会員限定にしたページや
      * 検索対象外にしたページも残っているので、今の状態で公開中のページだけに絞る。
-     * テンプレートでの絞り込み（設定 templates / excludeTemplates）もここで行う
+     * テンプレートでの絞り込み（設定 templates / excludeTemplates）と、親での絞り込み（設定 parents）もここで行う
      */
     private function searchFrom() {
         return [
@@ -222,6 +225,7 @@ class csSearchQuery
                 . ' AND content.published=1 AND content.deleted=0'
                 . ' AND content.searchable=1 AND content.privateweb=0'
                 . $this->templateCondition()
+                . $this->parentCondition()
         ];
     }
 
@@ -237,6 +241,16 @@ class csSearchQuery
             $condition .= ' AND content.template NOT IN (' . implode(',', $this->excludeTemplates) . ')';
         }
         return $condition;
+    }
+
+    private function parentCondition() {
+        if ($this->docIds === null) {
+            return '';
+        }
+        // 指定した親が1つも読めないときは、全件ではなく何も出さない
+        return $this->docIds
+            ? ' AND content.id IN (' . implode(',', $this->docIds) . ')'
+            : ' AND 1=0';
     }
 
     private function fetchTotalFulltext($keyword) {
